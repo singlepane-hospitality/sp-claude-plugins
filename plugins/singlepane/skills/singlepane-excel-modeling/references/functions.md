@@ -23,7 +23,7 @@ workbook, leave them alone but don't propagate them. Build everything from:
 8. `SP.GET_HOTEL_REFERENCE` / `SP.GET_USALI_REFERENCE` — reference spills
 
 The review functions and comp-set spills require add-in **v2.1.026 or later**, and the
-market data functions **v2.1.030 or later** — if a user's workbook errors on them, have
+market data functions **v2.1.031 or later** — if a user's workbook errors on them, have
 them update the add-in first.
 
 ---
