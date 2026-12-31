@@ -125,11 +125,44 @@ lifetime totals as of month-end (review growth month over month), use
 difference consecutive rows. Ratings are on a 5-point scale; format `response_rate`
 as a percent.
 
+## 9. Market growth assumption for underwriting
+
+Seed the revenue growth row from a licensed market forecast, with the vintage pinned so
+the underwriting doesn't move when the provider publishes a new release:
+
+```
+      A                       B          C       D       E
+1  Property code:           ACD
+2  Data source:             larc
+3  Benchmark level:         market
+4  Vintage (pinned):        '2026-09
+5  Metric:                  revpar
+6
+7  Year                                 2027    2028    2029
+8  Market growth                        =SP.MARKET_ASSET($B$1,$B$2,$B$3,$B$5,C$7,"yoy",$B$4)   → fill right
+9  Adjustment to market                 (user input, in points)
+10 Underwritten growth                  =C8+C9
+11 Source: Lodging Analytics Research & Consulting, vintage 2026-09
+```
+
+- Keep the adjustment on its own row: the market figure is the provider's, the
+  adjustment is the underwriter's.
+- Enter the vintage as text (leading apostrophe). A date is read correctly too, but
+  Excel displays it as `Sep-26`.
+- To see what a newer release would change, add a second row with a blank vintage and
+  difference the two. Don't unpin the live row.
+- For a single long-run rate, use `=SP.MARKET_CAGR($B$2,"Anaheim",$B$5,2025,2030,,,$B$4)`.
+- Leave `#N/A` visible, or show a blank. A failed lookup must not become 0% growth.
+- One provider per calculation, and keep the source line on every sheet that shows the
+  figures. The data is for the client's internal use.
+
 ## Finishing touches
 
 - Number formats: currency with no decimals for revenue/GOP/EBITDA, one decimal for
   occupancy %, two for ADR/RevPAR, plain numbers for STR indexes.
-- Wrap ratio math in `IFERROR(...,"")` — missing data comes back as 0.
+- Wrap ratio math in `IFERROR(...,"")` — missing data comes back as 0 (except market
+  data, where it is an error).
 - Freeze panes below the header row; bold the assumptions block.
 - Tell the user how to refresh (Login → Recalculate All Functions) and, if sharing
-  outside the company, to save a copy and use Convert To Values.
+  outside the company, to save a copy and use Convert To Values. Remove licensed market
+  data from any copy that leaves the client's organization.
