@@ -44,7 +44,13 @@ tabs are data dumps and which hold their assumptions — don't guess.
 | STR / comp-set performance or index | `SP.STR` |
 | On-the-books / pace | `SP.OTB` |
 | A benchmark rate (SOFR, SONIA, T10YR) | `SP.GET_INTEREST_RATE` |
+| A market or national RevPAR, ADR or occupancy forecast from a licensed provider report | `SP.MARKET`, or `SP.MARKET_ASSET` for a property's own market, with the source named and the vintage pinned to the report's release |
+| A market growth rate (CAGR) computed from such a report | `SP.MARKET_CAGR` |
 | A hotel attribute (room count, brand, market…) | `XLOOKUP` against the "My Properties" sheet |
+
+Market data needs the company to be licensed for that provider. Never swap one provider's
+figures for another's: if the old model used a source Singlepane doesn't carry, those cells
+stay manual.
 
 Anything that doesn't map to one of these (e.g. company data Singlepane doesn't hold)
 stays as-is — tell the user which cells remain manual and why.

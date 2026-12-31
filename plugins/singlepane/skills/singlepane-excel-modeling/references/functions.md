@@ -18,10 +18,13 @@ workbook, leave them alone but don't propagate them. Build everything from:
 4. `SP.OTB` — on-the-books / pace
 5. `SP.REVIEWS` / `SP.REVIEWS_SUMMARY` / `SP.REVIEWS_COMP_SET` — guest reviews
 6. `SP.GET_INTEREST_RATE` — benchmark rates
-7. `SP.GET_HOTEL_REFERENCE` / `SP.GET_USALI_REFERENCE` — reference spills
+7. `SP.MARKET` / `SP.MARKET_ASSET` / `SP.MARKET_CAGR` / `SP.MARKET_LIST` — licensed
+   market history and forecasts
+8. `SP.GET_HOTEL_REFERENCE` / `SP.GET_USALI_REFERENCE` — reference spills
 
-The review functions and comp-set spills require add-in **v2.1.026 or later** — if a
-user's workbook errors on them, have them update the add-in first.
+The review functions and comp-set spills require add-in **v2.1.026 or later**, and the
+market data functions **v2.1.031 or later** — if a user's workbook errors on them, have
+them update the add-in first.
 
 ---
 
@@ -254,7 +257,77 @@ Percent rate for a benchmark on a date (forward-curve values for future dates).
 Returned as a percent (e.g. `5.33` = 5.33%) — divide by 100 before using in interest
 calculations, and verify scale against a known value on first use.
 
-## 11. Reference spills
+## 11. Market data: SP.MARKET, SP.MARKET_ASSET, SP.MARKET_CAGR, SP.MARKET_LIST
+
+Third-party hotel market history and forecasts. Four rules apply to all of them:
+
+- **The data source is always required** and has no default. It is the first argument,
+  except in SP.MARKET_ASSET, where it follows the property code. Naming the provider in
+  the formula is how a cell attributes its number. Today's source is `"larc"` (Lodging
+  Analytics Research & Consulting).
+- **Licensed per company, for the client's internal use.** Without a license every cell
+  returns `#N/A` "Not licensed for larc market data".
+- **Pin the vintage in underwriting models.** Every release is kept. A blank vintage
+  floats to the latest one, so a saved model changes when the provider publishes.
+- **Providers are never mixed in one calculation.** Each defines its markets and metrics
+  its own way.
+
+```
+SP.MARKET(source, market, metric, period, [calc], [segment], [scenario], [vintage])
+SP.MARKET_ASSET(code, source, level, metric, period, [calc], [vintage])
+SP.MARKET_CAGR(source, market, metric, start_period, end_period, [segment], [scenario], [vintage])
+SP.MARKET_LIST(source)
+```
+
+| Arg | Valid values |
+|---|---|
+| source | Provider key, e.g. `"larc"`. Case-insensitive |
+| market | A name from the **Market** column of SP.MARKET_LIST, e.g. `"Anaheim"`, `"United States"`. Case-insensitive |
+| metric | A key from the **Metrics** column of SP.MARKET_LIST, e.g. `revpar`, `adr`. Not every series carries every metric |
+| period | A year `2027`, a quarter `"2026Q3"` or a month `"2026-07"`, where the provider publishes it. A cell holding a real date is read as its month, so for an annual or quarterly column use `2027` or `2026Q3`, not a date |
+| start_period, end_period | Same forms, both of the same type, end after start |
+| calc (optional) | `value` (default) · `yoy` change from a year earlier · `index` against the base year · `ttm` trailing twelve months · `revision` change from the previous vintage |
+| segment (optional) | A service level or location type from the list, e.g. `"Luxury"`. Blank = the whole market |
+| scenario (optional) | `base` (default), `upside`, `downside`, where published |
+| vintage (optional) | A release such as `"2026-09"` (see **Latest vintage** in the list). Blank = latest |
+| level (SP.MARKET_ASSET) | `market` (the hotel's linked market) · `market_service_level` · `national` · `national_service_level` · `national_location_type` · `national_upside` · `national_downside` |
+
+`yoy` and `revision` are fractions (`0.05` = 5%) for metrics such as RevPAR, and simple
+differences for ratio metrics such as occupancy (`0.01` = 1 point). SP.MARKET_CAGR
+returns a fraction. Format them as percentages.
+
+```excel
+=SP.MARKET($B$1,$A6,$B$2,C$4,,,,$B$3)                      // all args from input cells, vintage pinned in B3
+=SP.MARKET("larc","Anaheim","revpar",2027,"yoy")           // forecast growth in 2027
+=SP.MARKET("larc","United States","adr","2026Q3",,"Luxury")
+=SP.MARKET("larc","United States","revpar",2027,,,"downside")
+=SP.MARKET_ASSET($B$1,"larc","market","revpar",2027,"yoy",$B$3)
+=SP.MARKET_CAGR("larc","Anaheim","revpar",2025,2030,,,$B$3)
+=SP.MARKET_LIST("larc")
+```
+
+SP.MARKET_LIST spills one row per series **with a header row**: Series, Market,
+Geography, Service level, Location type, Scenario, Latest vintage, Metrics
+(comma-separated). Read it before writing the other formulas; never guess a market name.
+
+**A missing value is an error, never 0.** The message on the cell says why:
+
+| Cell | Message | Meaning |
+|---|---|---|
+| `#N/A` | Not licensed for larc market data | The company has no license for this source |
+| `#N/A` | larc does not publish this market, segment or scenario | Check the name against SP.MARKET_LIST |
+| `#N/A` | No data for this metric and period | The series exists but has no such value |
+| `#N/A` | This hotel is not linked to a larc market | The hotel is not mapped to a market, or the code is wrong or not permitted |
+| `#N/A` | Not authorized | Not signed in to the add-in |
+| `#VALUE!` | Data source is required, for example "larc" | Blank source |
+| `#VALUE!` | Unknown data source … or metric … | Misspelled source or metric |
+| `#VALUE!` | Period must look like 2027, 2026Q3 or 2026-07 | Unreadable period |
+| `#VALUE!` | Vintage … is not a released larc vintage; leave it blank for the latest | Mistyped or unreleased vintage. Check **Latest vintage** in SP.MARKET_LIST |
+
+SP.MARKET_CAGR is also `#VALUE!` when the two periods are of different types or in the
+wrong order, or when the start value is not above zero.
+
+## 12. Reference spills
 
 ### SP.GET_HOTEL_REFERENCE() — spills
 Every authorized hotel × every attribute. This is what populates the auto-created
@@ -288,12 +361,14 @@ dropdown on a USALI input cell.
 
 ## Caching & batching
 
-- FINANCIALS, FINANCIALS_AGG, STR, OTB, REVIEWS, REVIEWS_SUMMARY, and FILTER batch all
-  concurrent cell calls into one backend request (100 ms window) and cache results for
+- FINANCIALS, FINANCIALS_AGG, STR, OTB, REVIEWS, REVIEWS_SUMMARY, MARKET, MARKET_ASSET,
+  MARKET_CAGR, and FILTER batch all concurrent cell calls into one backend request (100 ms window) and cache results for
   up to 12 hours — large models recalc fast; a grid of thousands of SP.FINANCIALS
   cells is a normal, supported design.
 - The comp-set spills (STR_COMP_SET, REVIEWS_COMP_SET) are not batched — one backend
   call per spill — but cache for 12 hours like the scalars.
+- MARKET_LIST is one backend call per source and caches for 12 hours. Market data errors
+  are never cached, so a corrected license or hotel link shows on the next recalculation.
 - Reference spills cache for the whole session; GET_INTEREST_RATE is never cached.
 - The task pane's **Clear Cached Data** + **Recalculate All Functions** force a full
   refresh.
